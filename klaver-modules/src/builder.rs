@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use crate::{
     GlobalBuilder, GlobalInfo, Globals, Loader, ModuleBuilder, ModuleInfo, Resolver, Typings,
     environ::Environ, environ_builder::EnvBuilder, loader::ModuleLoader, loaders::BuiltinLoader,
@@ -67,6 +69,34 @@ impl Builder {
         }
 
         self
+    }
+
+    /// Add a module given as JavaScript source. The builtin resolver and
+    /// loader serve it under `name`, like the modules of [`module`](Self::module).
+    pub fn source_module(mut self, name: impl Into<String>, source: impl Into<Vec<u8>>) -> Self {
+        self.modules.register_source(name.into(), source.into());
+        self
+    }
+
+    /// Add the TypeScript declarations of the module `name`.
+    pub fn typings(
+        mut self,
+        name: impl Into<Cow<'static, str>>,
+        content: impl Into<Cow<'static, str>>,
+    ) -> Self {
+        self.typings.add_module(name, content);
+        self
+    }
+
+    /// Add global TypeScript declarations.
+    pub fn global_typings(mut self, content: impl Into<Cow<'static, str>>) -> Self {
+        self.typings.add_global(content);
+        self
+    }
+
+    /// The declarations collected so far.
+    pub fn typings_ref(&self) -> &Typings {
+        &self.typings
     }
 
     /// Build the environment with the provided modules, resolvers, and loaders.

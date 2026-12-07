@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 
 use klaver_core::RuntimeError;
 use klaver_modules::{Environ, GlobalInfo, Loader, ModuleInfo, Resolver};
@@ -45,6 +46,35 @@ impl Options {
     pub fn global<G: GlobalInfo>(self) -> Self {
         Options {
             builder: self.builder.global::<G>(),
+            ..self
+        }
+    }
+
+    /// Add a module given as JavaScript source (see
+    /// [`Builder::source_module`](klaver_modules::Builder::source_module)).
+    pub fn source_module(self, name: impl Into<String>, source: impl Into<Vec<u8>>) -> Self {
+        Options {
+            builder: self.builder.source_module(name, source),
+            ..self
+        }
+    }
+
+    /// Add the TypeScript declarations of the module `name`.
+    pub fn typings(
+        self,
+        name: impl Into<Cow<'static, str>>,
+        content: impl Into<Cow<'static, str>>,
+    ) -> Self {
+        Options {
+            builder: self.builder.typings(name, content),
+            ..self
+        }
+    }
+
+    /// Add global TypeScript declarations.
+    pub fn global_typings(self, content: impl Into<Cow<'static, str>>) -> Self {
+        Options {
+            builder: self.builder.global_typings(content),
             ..self
         }
     }
