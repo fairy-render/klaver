@@ -100,6 +100,11 @@ impl<'js> TaskExecutor<'js> {
 
         let work_future = (runner)(context);
 
+        let cleanup = || {
+            self.manager.destroy_task(id, ctx, &self.hooks, true)?;
+            rquickjs::Result::Ok(())
+        };
+
         let ret = futures::select! {
           ret = work_future.fuse() => {
             if let Some(state) = self.manager.task_status(id) {
@@ -112,13 +117,16 @@ impl<'js> TaskExecutor<'js> {
             ret
           }
           _ = self.exception.subscribe().fuse() => {
-            todo!("Exception")
+            // A task (a timer callback, a resource) failed. End this run with
+            // its exception, like an exception found after the work finished
+            // below, instead of panicking.
+            cleanup()?;
+            let found = self.exception.borrow().clone();
+            match found {
+                Some(found) => throw!(ctx, found),
+                None => throw!(ctx, "a task failed"),
+            }
           }
-        };
-
-        let cleanup = || {
-            self.manager.destroy_task(id, ctx, &self.hooks, true)?;
-            rquickjs::Result::Ok(())
         };
 
         let ret = match ret {
@@ -237,6 +245,17 @@ impl<'js> TaskExecutor<'js> {
         }
 
         ctx.clone().spawn(async move {
+            // `TaskHandle::kill` before this task is first polled (`clearTimeout`
+            // right after `setTimeout`): the listener below only sees later
+            // changes, so look at the flag first.
+            if kill.get() {
+                if let Some(state) = manager.task_status(id) {
+                    state.set(TaskStatus::Killed);
+                }
+                manager.destroy_task(id, &ctx, &hooks, true).ok();
+                return;
+            }
+
             let resource_future = resource.run(context);
 
             let idle = if let Some(ob) = root_state {
